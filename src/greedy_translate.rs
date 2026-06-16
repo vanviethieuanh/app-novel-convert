@@ -6,6 +6,7 @@ use fxhash::FxHashMap;
 use regex::Regex;
 use serde::Deserialize;
 use serde_json::Value;
+use unicode_normalization::UnicodeNormalization;
 
 const SCORE_BASE: f64 = 10.0;
 
@@ -104,8 +105,9 @@ impl Translator {
                 continue;
             }
             if let Ok(entry) = serde_json::from_str::<Entry>(&line) {
-                let target = extract_target(&entry.target);
-                if let Ok(re) = Regex::new(entry.source.trim()) {
+                let target = extract_target(&entry.target).nfkc().collect::<String>();
+                let pattern = entry.source.trim();
+                if let Ok(re) = Regex::new(pattern) {
                     self.regexes.push((re, target));
                 }
             }
@@ -129,7 +131,7 @@ impl Translator {
                     if source.chars().count() == 1 && is_wiki {
                         continue;
                     }
-                    let target = extract_target(&entry.target);
+                    let target = extract_target(&entry.target).nfkc().collect::<String>();
                     if !source.is_empty() && !target.is_empty() {
                         self.insert(&source, &target, *weight, is_wiki);
                     }
@@ -223,6 +225,7 @@ impl Translator {
     }
 
     pub fn translate(&self, text: &str) -> String {
-        self.greedy(&self.apply_regex(text))
+        let text = text.nfkc().collect::<String>();
+        self.greedy(&self.apply_regex(&text))
     }
 }
